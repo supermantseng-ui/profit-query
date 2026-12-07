@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JDY 專案利潤查詢</title>
+<style>
+  :root{--bd:#d9dde3;--muted:#6b7280;--bg:#f5f6f8;--card:#fff;--rev:#2563eb;--cost:#d97706;--ven:#7c3aed;--net:#059669;--neg:#dc2626}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans TC","微軟正黑體",system-ui,sans-serif;background:var(--bg);color:#1f2937;font-size:14px}
+  header{background:#1f2937;color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  header h1{font-size:17px;margin:0;font-weight:600}
+  header .sp{flex:1}
+  main{max-width:1280px;margin:0 auto;padding:14px}
+  button,select,input{font:inherit;padding:6px 10px;border:1px solid var(--bd);border-radius:6px;background:#fff}
+  button{cursor:pointer}
+  button.primary{background:#1f2937;color:#fff;border-color:#1f2937}
+  .hidden{display:none!important}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px}
+  .login{max-width:420px;margin:60px auto;text-align:center}
+  .tabs{display:flex;gap:4px;margin:4px 0 -1px}
+  .tab-btn{border-radius:8px 8px 0 0;background:#e5e7eb;border-bottom:none}
+  .tab-btn.active{background:#fff}
+  .tab-body{border-radius:0 10px 10px 10px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .muted{color:var(--muted)}
+  .kpis{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 12px}
+  .kpi{padding:8px 12px;border-radius:8px;background:#f9fafb;border:1px solid var(--bd);font-variant-numeric:tabular-nums}
+  .kpi b{display:block;font-size:16px}
+  .k-rev b{color:var(--rev)} .k-cost b{color:var(--cost)} .k-ven b{color:var(--ven)} .k-net b{color:var(--net)}
+  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+  th,td{border-bottom:1px solid #eef0f3;padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:#f3f4f6;position:sticky;top:0;font-weight:600;white-space:nowrap;cursor:pointer}
+  td.r,th.r{text-align:right}
+  td.neg{color:var(--neg)}
+  tr.clickable:hover{background:#f9fafb}
+  .detail{background:#f9fafb;padding:10px;border-left:3px solid #9ca3af}
+  .detail h5{margin:10px 0 4px;font-size:13px}
+  .detail table{font-size:13px;background:#fff}
+  .tbl-wrap{max-height:70vh;overflow:auto;border:1px solid var(--bd);border-radius:8px}
+  .ms{position:relative}
+  .ms-dd{position:absolute;z-index:20;top:100%;left:0;background:#fff;border:1px solid var(--bd);border-radius:8px;padding:6px;max-height:320px;overflow:auto;min-width:240px;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+  .ms-dd label{display:block;padding:3px 4px;white-space:nowrap;cursor:pointer}
+  .ms-dd input[type=text]{width:100%;margin-bottom:4px}
+  .pill{background:#eef2ff;color:#3730a3;border-radius:999px;padding:4px 10px}
+  .note{font-size:12px;color:var(--muted);margin-top:8px}
+  #msg{margin:8px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>📊 JDY 專案利潤查詢</h1>
+  <span class="sp"></span>
+  <span id="who" class="muted" style="color:#d1d5db"></span>
+  <button id="btnReload" class="hidden">重新載入資料</button>
+  <button id="btnLogout" class="hidden">登出</button>
+</header>
+
+<main>
+  <div id="loginBox" class="card login hidden">
+    <h3>請用 Google 帳號登入</h3>
+    <p class="muted">限已開通的同仁（請先把你的 Google 帳號告訴管理員）</p>
+    <button id="btnLogin" class="primary">使用 Google 帳號登入</button>
+    <p id="loginMsg" class="muted"></p>
+  </div>
+
+  <div id="msg" class="muted"></div>
+
+  <div id="app" class="hidden">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="1">📂 專案收入查詢</button>
+      <button class="tab-btn" data-tab="2">👤 同仁貢獻分析</button>
+    </div>
+
+    <!-- Tab 1 -->
+    <div id="tab1" class="card tab-body">
+      <div class="row">
+        <select id="year1"></select>
+        <div class="ms" id="msCat"></div>
+        <div class="ms" id="msClient"></div>
+        <div class="ms" id="msProj"></div>
+        <select id="month1" title="服務年月"><option value="">全部月份</option></select>
+        <button id="btnReset1">清除條件</button>
+      </div>
+      <div id="kpi1" class="kpis"></div>
+      <div class="tbl-wrap"><table id="tbl1"></table></div>
+      <div class="note">金額為未稅；淨收入＝營收－費用－廠商顧問請款。嘉威客戶不分月，月份顯示「嘉威合併」。作廢發票、作廢費用不計。</div>
+    </div>
+
+    <!-- Tab 2 -->
+    <div id="tab2" class="card tab-body hidden">
+      <div class="row">
+        <select id="year2"></select>
+        <select id="who2"></select>
+        <span id="whoLock" class="pill hidden"></span>
+      </div>
+      <div id="kpi2" class="kpis"></div>
+      <div class="tbl-wrap"><table id="tbl2"></table></div>
+      <div class="note">營收依貢獻比例分攤；廠商顧問請款歸專案經理；費用歸申請人。沒有貢獻值的營收列在「（未歸屬）」，離職同仁列在「（離職同仁）」。</div>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+/* ===== 設定 ===== */
+const SUPABASE_URL = 'https://tgssensnxnakmsvwilvz.supabase.co';
+const SUPABASE_ANON_KEY = '請貼上 Supabase 的 anon（publishable）key';   // 可公開，權限由資料庫控管
+
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+const num = (v) => Number(v ?? 0) || 0;
+const fmt = (v) => Math.round(num(v)).toLocaleString('zh-TW');
+const money = (v, cls = '') => `<td class="r ${num(v) < 0 ? 'neg' : ''} ${cls}">${fmt(v)}</td>`;
+const pct = (v) => (v == null ? '' : (num(v) * 100).toFixed(2) + '%');
+
+let ME = null;               // {name, email, role}
+let PY = [], PM = [];        // v_project_year, v_project_month
+let MY = [];                 // member_year
+const state1 = { sort: 'net', dir: -1, open: new Set() };
+
+/* ===== 登入 ===== */
+$('btnLogin').onclick = async () => {
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } },
+  });
+  if (error) $('loginMsg').textContent = '登入失敗：' + error.message;
+};
+$('btnLogout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+$('btnReload').onclick = () => loadAll();
+
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { $('loginBox').classList.remove('hidden'); return; }
+  $('btnLogout').classList.remove('hidden');
+  const { data, error } = await sb.rpc('app_me');
+  if (error || !data?.length) {
+    $('msg').innerHTML = `⚠️ ${esc(session.user.email)} 尚未開通查詢權限，請洽管理員。` + (error ? `（${esc(error.message)}）` : '');
+    return;
+  }
+  ME = data[0];
+  $('who').textContent = `${ME.name}（${ME.role === 'manager' ? '主管' : '同仁'}）`;
+  $('btnReload').classList.remove('hidden');
+  $('app').classList.remove('hidden');
+  await loadAll();
+}
+
+/* ===== 讀資料（PostgREST 一次最多 1000 筆，分頁讀完） ===== */
+async function fetchAll(table, select = '*') {
+  const out = []; const size = 1000;
+  for (let from = 0; ; from += size) {
+    const { data, error } = await sb.from(table).select(select).range(from, from + size - 1);
+    if (error) throw new Error(table + '：' + error.message);
+    out.push(...data);
+    if (data.length < size) return out;
+  }
+}
+
+async function loadAll() {
+  $('msg').textContent = '資料載入中…';
+  try {
+    const [py, pm, my] = await Promise.all([
+      fetchAll('v_project_year'),
+      fetchAll('v_project_month'),
+      sb.rpc('member_year', { p_year: null }),
+    ]);
+    if (my.error) throw new Error('同仁貢獻：' + my.error.message);
+    PY = py; PM = pm; MY = my.data || [];
+    setupTab1(); setupTab2();
+    $('msg').textContent = `資料時間：${new Date().toLocaleString('zh-TW')}`;
+  } catch (e) {
+    $('msg').textContent = '❌ 讀取失敗：' + e.message;
+  }
+}
+
+/* ===== 分頁切換 ===== */
+document.querySelectorAll('.tab-btn').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('.tab-btn').forEach((x) => x.classList.toggle('active', x === b));
+  $('tab1').classList.toggle('hidden', b.dataset.tab !== '1');
+  $('tab2').classList.toggle('hidden', b.dataset.tab !== '2');
+});
+
+function yearOptions(sel, years, allLabel) {
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">${allLabel}</option>` + years.map((y) => `<option value="${y}">${y} 年度</option>`).join('');
+  sel.value = years.includes(Number(cur)) ? cur : String(years[0] ?? '');
+}
+
+/* ===== 多選下拉 ===== */
+function multiSelect(host, label, items, onChange) {
+  const st = host._st || (host._st = { sel: new Set() });
+  st.sel = new Set([...st.sel].filter((x) => items.includes(x)));
+  const btnText = () => st.sel.size ? `${label}（${st.sel.size}）` : `全部${label}`;
+  host.innerHTML = `<button type="button">${btnText()}</button><div class="ms-dd hidden"><input type="text" placeholder="搜尋…"><div class="list"></div></div>`;
+  const btn = host.querySelector('button'), dd = host.querySelector('.ms-dd'), list = host.querySelector('.list'), q = host.querySelector('input');
+  const draw = () => {
+    const k = q.value.trim();
+    list.innerHTML = items.filter((x) => !k || x.includes(k))
+      .map((x) => `<label><input type="checkbox" value="${esc(x)}" ${st.sel.has(x) ? 'checked' : ''}> ${esc(x)}</label>`).join('');
+  };
+  draw();
+  q.oninput = draw;
+  list.onchange = (e) => { const v = e.target.value; e.target.checked ? st.sel.add(v) : st.sel.delete(v); btn.textContent = btnText(); onChange(); };
+  btn.onclick = (e) => { e.stopPropagation(); document.querySelectorAll('.ms-dd').forEach((d) => d !== dd && d.classList.add('hidden')); dd.classList.toggle('hidden'); };
+  dd.onclick = (e) => e.stopPropagation();
+  host.clear = () => { st.sel.clear(); btn.textContent = btnText(); draw(); };
+  return st.sel;
+}
+document.addEventListener('click', () => document.querySelectorAll('.ms-dd').forEach((d) => d.classList.add('hidden')));
+
+/* ===== Tab 1：專案收入查詢 ===== */
+let selCat, selClient, selProj;
+function setupTab1() {
+  const years = [...new Set(PY.map((r) => r.fiscal_year))].sort((a, b) => b - a);
+  yearOptions($('year1'), years, '全部年度（2023 起）');
+  $('year1').onchange = () => { refreshTab1Options(); renderTab1(); };
+  $('month1').onchange = renderTab1;
+  $('btnReset1').onclick = () => { $('msCat').clear(); $('msClient').clear(); $('msProj').clear(); $('month1').value = ''; refreshTab1Options(); renderTab1(); };
+  refreshTab1Options();
+  renderTab1();
+}
+function refreshTab1Options() {
+  const y = $('year1').value;
+  const rows = PY.filter((r) => !y || String(r.fiscal_year) === y);
+  const uniq = (a) => [...new Set(a.filter(Boolean))].sort((x, z) => x.localeCompare(z, 'zh-Hant'));
+  selCat = multiSelect($('msCat'), '類別', uniq(rows.map((r) => r.category)), renderTab1);
+  selClient = multiSelect($('msClient'), '客戶', uniq(rows.map((r) => r.client)), renderTab1);
+  selProj = multiSelect($('msProj'), '專案', uniq(rows.map((r) => r.project_name)), renderTab1);
+  const months = [...new Set(PM.filter((r) => !y || String(r.fiscal_year) === y).map((r) => r.ym))].sort();
+  const cur = $('month1').value;
+  $('month1').innerHTML = '<option value="">全部月份</option>' + months.map((m) => `<option>${esc(m)}</option>`).join('');
+  $('month1').value = months.includes(cur) ? cur : '';
+}
+function tab1Rows() {
+  const y = $('year1').value, m = $('month1').value;
+  const info = new Map(PY.map((r) => [r.fiscal_year + '|' + r.pid, r]));
+  let rows;
+  if (m) {   // 指定月份：從專案×月加總
+    const agg = new Map();
+    PM.filter((r) => r.ym === m && (!y || String(r.fiscal_year) === y)).forEach((r) => {
+      const k = r.fiscal_year + '|' + r.pid, i = info.get(k) || {};
+      const a = agg.get(k) || { ...i, fiscal_year: r.fiscal_year, pid: r.pid, revenue: 0, cost: 0, vendor: 0 };
+      a.revenue += num(r.revenue); a.cost += num(r.cost); a.vendor += num(r.vendor);
+      agg.set(k, a);
+    });
+    rows = [...agg.values()].map((a) => ({ ...a, net: a.revenue - a.cost - a.vendor }));
+  } else {
+    rows = PY.filter((r) => !y || String(r.fiscal_year) === y);
+  }
+  return rows.filter((r) => (!selCat.size || selCat.has(r.category)) && (!selClient.size || selClient.has(r.client)) && (!selProj.size || selProj.has(r.project_name)));
+}
+const COLS1 = [
+  ['fiscal_year', '年度'], ['pid', '專案代號'], ['category', '類別'], ['client', '客戶'], ['project_name', '專案名稱'], ['pm_name', '專案經理'],
+  ['revenue', '營收', 1], ['cost', '費用', 1], ['vendor', '廠商顧問請款', 1], ['net', '淨收入', 1],
+];
+function renderTab1() {
+  const rows = tab1Rows();
+  const { sort, dir } = state1;
+  rows.sort((a, b) => {
+    const x = a[sort], z = b[sort];
+    return (typeof x === 'number' || typeof z === 'number' || !isNaN(Number(x)) && x !== null && x !== '')
+      ? (num(x) - num(z)) * dir : String(x ?? '').localeCompare(String(z ?? ''), 'zh-Hant') * dir;
+  });
+  const s = (k) => rows.reduce((t, r) => t + num(r[k]), 0);
+  $('kpi1').innerHTML = `<span class="kpi">專案數<b>${rows.length}</b></span>
+    <span class="kpi k-rev">營收<b>${fmt(s('revenue'))}</b></span><span class="kpi k-cost">費用<b>${fmt(s('cost'))}</b></span>
+    <span class="kpi k-ven">廠商顧問請款<b>${fmt(s('vendor'))}</b></span><span class="kpi k-net">淨收入<b>${fmt(s('net'))}</b></span>`;
+  let h = '<thead><tr>' + COLS1.map(([k, t, r]) => `<th class="${r ? 'r' : ''}" data-k="${k}">${t}${sort === k ? (dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('') + '</tr></thead><tbody>';
+  rows.forEach((r) => {
+    const key = r.fiscal_year + '|' + r.pid;
+    h += `<tr class="clickable" data-key="${esc(key)}" title="點一下看明細">
+      <td>${r.fiscal_year}</td><td>${esc(r.pid)}</td><td>${esc(r.category)}</td><td>${esc(r.client)}</td><td>${esc(r.project_name)}</td><td>${esc(r.pm_name)}</td>
+      ${money(r.revenue)}${money(r.cost)}${money(r.vendor)}${money(r.net)}</tr>`;
+    if (state1.open.has(key)) h += `<tr><td colspan="10"><div class="detail" id="d1-${esc(key)}">載入中…</div></td></tr>`;
+  });
+  $('tbl1').innerHTML = h + '</tbody>';
+  $('tbl1').querySelectorAll('th').forEach((th) => th.onclick = () => {
+    state1.dir = state1.sort === th.dataset.k ? -state1.dir : (COLS1.find((c) => c[0] === th.dataset.k)[2] ? -1 : 1);
+    state1.sort = th.dataset.k; renderTab1();
+  });
+  $('tbl1').querySelectorAll('tr.clickable').forEach((tr) => tr.onclick = () => {
+    const k = tr.dataset.key; state1.open.has(k) ? state1.open.delete(k) : state1.open.add(k); renderTab1();
+  });
+  state1.open.forEach((k) => { const el = document.getElementById('d1-' + k); if (el) loadProjectDetail(k, el); });
+}
+
+const detailCache = new Map();
+async function loadProjectDetail(key, el) {
+  const [fy, pid] = [Number(key.split('|')[0]), key.slice(key.indexOf('|') + 1)];
+  const m = $('month1').value;
+  const ck = key + '|' + m;
+  if (!detailCache.has(ck)) {
+    const scope = (q) => { q = q.eq('fiscal_year', fy); return pid === '（未歸屬專案）' ? q.is('pid', null) : q.eq('pid', pid); };
+    const [inv, exp, ven] = await Promise.all([
+      scope(sb.from('invoices').select('invoice_date,form_no,entry_type,status,invoice_no,client,project_name,amount_untaxed').eq('is_void', false)).order('invoice_date'),
+      scope(sb.from('expenses').select('expense_date,expense_ym_raw,applicant,item,status,unique_id,amount_untaxed').eq('is_void', false)).order('expense_date'),
+      scope(sb.from('vendor_payments').select('service_ym,form_no,vendor,item_name,reason,amount_untaxed')).order('service_ym'),
+    ]);
+    const err = inv.error || exp.error || ven.error;
+    if (err) { el.textContent = '❌ ' + err.message; return; }
+    detailCache.set(ck, { inv: inv.data, exp: exp.data, ven: ven.data });
+  }
+  let { inv, exp, ven } = detailCache.get(ck);
+  const months = PM.filter((r) => r.fiscal_year === fy && r.pid === pid).sort((a, b) => String(a.ym).localeCompare(String(b.ym)));
+  if (m && m !== '嘉威合併') {
+    inv = inv.filter((r) => String(r.invoice_date || '').startsWith(m));
+    exp = exp.filter((r) => String(r.expense_date || r.expense_ym_raw || '').startsWith(m));
+    ven = ven.filter((r) => r.service_ym === m);
+  }
+  const tbl = (title, heads, rows, cells) => `<h5>${title}（${rows.length}）</h5>` + (rows.length
+    ? `<table><thead><tr>${heads.map((x) => `<th class="${x.endsWith('金額') ? 'r' : ''}">${x}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${cells(r)}</tr>`).join('')}</tbody></table>`
+    : '<div class="muted">— 無資料 —</div>');
+  el.innerHTML =
+    (m ? '' : tbl('逐月彙總', ['月份', '營收金額', '費用金額', '廠商請款金額', '淨收入金額'], months,
+      (r) => `<td>${esc(r.ym)}</td>${money(r.revenue)}${money(r.cost)}${money(r.vendor)}${money(num(r.revenue) - num(r.cost) - num(r.vendor))}`)) +
+    tbl('發票明細', ['發票日期', '表單編號', '類型', '發票號碼', '客戶', '未稅金額'], inv,
+      (r) => `<td>${esc(r.invoice_date)}</td><td>${esc(r.form_no)}</td><td>${r.entry_type === 'allowance' ? '折讓' : '發票'}</td><td>${esc(r.invoice_no)}</td><td>${esc(r.client)}</td>${money(r.amount_untaxed)}`) +
+    tbl('費用明細', ['支出日期', '申請人', '支出項目', '狀態', '單號', '未稅金額'], exp,
+      (r) => `<td>${esc(r.expense_date || r.expense_ym_raw)}</td><td>${esc(r.applicant)}</td><td>${esc(r.item)}</td><td>${esc(r.status)}</td><td>${esc(r.unique_id)}</td>${money(r.amount_untaxed)}`) +
+    tbl('廠商顧問請款明細', ['服務年月', '單號', '廠商', '款項名稱', '事由', '未稅金額'], ven,
+      (r) => `<td>${esc(r.service_ym)}</td><td>${esc(r.form_no)}</td><td>${esc(r.vendor)}</td><td>${esc(r.item_name)}</td><td>${esc(r.reason)}</td>${money(r.amount_untaxed)}`);
+}
+
+/* ===== Tab 2：同仁貢獻分析 ===== */
+const state2 = { open: new Set(), openMonth: new Set() };
+function setupTab2() {
+  const years = [...new Set(MY.map((r) => r.fiscal_year))].sort((a, b) => b - a);
+  yearOptions($('year2'), years, '全部年度（2023 起）');
+  const isMgr = ME.role === 'manager';
+  if (isMgr) {
+    const people = [...new Set(MY.map((r) => r.person))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+    const cur = $('who2').value;
+    $('who2').innerHTML = '<option value="">全部同仁</option>' + people.map((p) => `<option>${esc(p)}</option>`).join('');
+    $('who2').value = people.includes(cur) ? cur : '';
+  } else {
+    $('who2').classList.add('hidden');
+    $('whoLock').textContent = '只顯示：' + ME.name; $('whoLock').classList.remove('hidden');
+  }
+  $('year2').onchange = $('who2').onchange = renderTab2;
+  renderTab2();
+}
+function renderTab2() {
+  const y = $('year2').value, p = $('who2').value;
+  const rows = MY.filter((r) => (!y || String(r.fiscal_year) === y) && (!p || r.person === p));
+  const s = (k) => rows.reduce((t, r) => t + num(r[k]), 0);
+  $('kpi2').innerHTML = `<span class="kpi k-rev">分攤營收<b>${fmt(s('revenue'))}</b></span><span class="kpi k-ven">廠商顧問請款<b>${fmt(s('vendor'))}</b></span>
+    <span class="kpi k-cost">費用<b>${fmt(s('cost'))}</b></span><span class="kpi k-net">淨收入<b>${fmt(s('net'))}</b></span>`;
+  let h = `<thead><tr><th>年度</th><th>同仁</th><th class="r">分攤營收</th><th class="r">廠商顧問請款</th><th class="r">費用</th><th class="r">淨收入</th></tr></thead><tbody>`;
+  rows.forEach((r) => {
+    const key = r.fiscal_year + '|' + r.person;
+    h += `<tr class="clickable" data-key="${esc(key)}" title="點一下看逐月"><td>${r.fiscal_year}</td><td>${esc(r.person)}</td>${money(r.revenue)}${money(r.vendor)}${money(r.cost)}${money(r.net)}</tr>`;
+    if (state2.open.has(key)) h += `<tr><td colspan="6"><div class="detail" id="d2-${esc(key)}">載入中…</div></td></tr>`;
+  });
+  $('tbl2').innerHTML = h + '</tbody>';
+  $('tbl2').querySelectorAll('tr.clickable').forEach((tr) => tr.onclick = () => {
+    const k = tr.dataset.key; state2.open.has(k) ? state2.open.delete(k) : state2.open.add(k); renderTab2();
+  });
+  state2.open.forEach((k) => { const el = document.getElementById('d2-' + k); if (el) loadMemberMonths(k, el); });
+}
+async function loadMemberMonths(key, el) {
+  const fy = Number(key.split('|')[0]), person = key.slice(key.indexOf('|') + 1);
+  const { data, error } = await sb.rpc('member_month', { p_year: fy, p_person: person });
+  if (error) { el.textContent = '❌ ' + error.message; return; }
+  let h = `<table><thead><tr><th>月份</th><th class="r">分攤營收</th><th class="r">廠商顧問請款</th><th class="r">費用</th><th class="r">淨收入</th></tr></thead><tbody>`;
+  data.forEach((m) => {
+    const mk = key + '|' + m.ym;
+    h += `<tr class="clickable" data-mk="${esc(mk)}" title="點一下看明細"><td>${esc(m.ym)}</td>${money(m.revenue)}${money(m.vendor)}${money(m.cost)}${money(m.net)}</tr>`;
+    if (state2.openMonth.has(mk)) h += `<tr><td colspan="5"><div class="detail" id="d3-${esc(mk)}">載入中…</div></td></tr>`;
+  });
+  el.innerHTML = h + '</tbody></table>';
+  el.querySelectorAll('tr.clickable').forEach((tr) => tr.onclick = (e) => {
+    e.stopPropagation();
+    const k = tr.dataset.mk; state2.openMonth.has(k) ? state2.openMonth.delete(k) : state2.openMonth.add(k);
+    loadMemberMonths(key, el);
+  });
+  state2.openMonth.forEach((mk) => { const d = document.getElementById('d3-' + mk); if (d) loadMemberDetail(mk, d); });
+}
+async function loadMemberDetail(mk, el) {
+  const [fy, person, ym] = mk.split('|');
+  const { data, error } = await sb.rpc('member_detail', { p_year: Number(fy), p_person: person, p_ym: ym });
+  if (error) { el.textContent = '❌ ' + error.message; return; }
+  const part = (kind, title, heads, cells) => {
+    const rows = data.filter((r) => r.kind === kind);
+    return `<h5>${title}（${rows.length}）</h5>` + (rows.length
+      ? `<table><thead><tr>${heads.map((x) => `<th class="${/金額|比例/.test(x) ? 'r' : ''}">${x}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${cells(r)}</tr>`).join('')}</tbody></table>`
+      : '<div class="muted">— 無資料 —</div>');
+  };
+  const base = (r) => `<td>${esc(r.pid)}</td><td>${esc(r.client)}</td><td>${esc(r.project_name)}</td><td>${esc(r.ref)}</td>`;
+  el.innerHTML =
+    part('revenue', '營收明細（發票未稅 × 貢獻比例）', ['專案代號', '客戶', '專案', '表單編號', '貢獻比例', '分攤金額'], (r) => base(r) + `<td class="r">${pct(r.ratio)}</td>${money(r.amount)}`) +
+    part('vendor', '廠商顧問請款（歸專案經理）', ['專案代號', '客戶', '專案', '單號', '金額'], (r) => base(r) + money(r.amount)) +
+    part('cost', '費用明細（個人申請）', ['專案代號', '客戶', '專案', '單號', '金額'], (r) => base(r) + money(r.amount));
+}
+
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
+boot();
+</script>
+</body>
+</html>
